@@ -32,6 +32,8 @@ REGULATION_URL = os.getenv("REGULATION_URL", "https://vk.com/baikal_ice_trail")
 ORG_PHONE = "8 (914) 932-91-62"
 ORG_EMAIL = "angtrl@yandex.ru"
 
-KNOWLEDGE_BASE_PATH = BASE_DIR / "data" / "knowledge_base.json"
-REGULATION_FILE_PATH = BASE_DIR / "data" / "polozhenie_2027.txt"
-DB_PATH = BASE_DIR / "db" / "bot_logs.sqlite"
+# Папка resources/ не перекрывается persistent-томом /app/data на хостинге Bothost
+KNOWLEDGE_BASE_PATH = BASE_DIR / "resources" / "knowledge_base.json"
+REGULATION_FILE_PATH = BASE_DIR / "resources" / "polozhenie_2027.txt"
+DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "db")))
+DB_PATH = DATA_DIR / "bot_logs.sqlite"
