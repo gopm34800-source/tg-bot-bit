@@ -62,6 +62,10 @@ class TestRegulationQA(unittest.TestCase):
             self.qa.get_answer("до какого числа правки положения?")[1],
             "contacts_organizers",
         )
+        self.assertEqual(
+            self.qa.get_answer("А кому можно участвовать?")[1],
+            "medical_certificate",
+        )
 
     def test_non_standard_question_fallback(self) -> None:
         reply, topic_id = self.qa.get_answer("Я потерял очки на финише, никто не видел?")
