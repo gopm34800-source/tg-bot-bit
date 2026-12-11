@@ -25,7 +25,7 @@ class TestRegulationQA(unittest.TestCase):
         reply, topic_id = self.qa.get_answer("Нужна ли медицинская справка?")
         self.assertEqual(topic_id, "medical_certificate")
         self.assertIn("ОРИГИНАЛ", reply)
-        self.assertIn("КОПИЮ", reply)
+        self.assertIn("КОПИЯ", reply)
         self.assertIn(RULES_URL, reply)
         self.assertIn(REGULATION_URL, reply)
         self.assertNotIn("tilda.ws", reply)
