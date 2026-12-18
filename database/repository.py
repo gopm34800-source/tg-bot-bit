@@ -1,27 +1,23 @@
-"""Репозиторий CRUD-операций и статистики через SQLAlchemy 2.x ORM."""
-
-from sqlalchemy import Engine, func, select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import func, select
 
 from .db_sessions import Base
 from .models import Inquiry, User
 
 
-def init_db(engine: Engine) -> None:
-    """Создаёт таблицы users и inquiries, если они ещё не созданы."""
+def init_db(engine):
+    # Создаём таблицы, если их ещё нет
     Base.metadata.create_all(engine)
 
 
 def log_inquiry(
-    session_factory: sessionmaker,
-    telegram_id: int,
-    username: str | None,
-    full_name: str | None,
-    chat_type: str,
-    question_text: str,
-    matched_topic: str,
-) -> int:
-    """Сохраняет (или обновляет) пользователя и записывает его обращение в БД."""
+    session_factory,
+    telegram_id,
+    username,
+    full_name,
+    chat_type,
+    question_text,
+    matched_topic,
+):
     with session_factory() as session:
         user = session.scalar(
             select(User).where(User.telegram_id == telegram_id)
@@ -35,8 +31,10 @@ def log_inquiry(
             session.add(user)
             session.flush()
         else:
-            user.username = username or user.username
-            user.full_name = full_name or user.full_name
+            if username:
+                user.username = username
+            if full_name:
+                user.full_name = full_name
 
         inquiry = Inquiry(
             user_id=user.id,
@@ -49,12 +47,7 @@ def log_inquiry(
         return inquiry.id
 
 
-def save_feedback(
-    session_factory: sessionmaker,
-    inquiry_id: int,
-    is_helpful: bool,
-) -> bool:
-    """Сохраняет оценку полезности ответа (True/False) по ID обращения."""
+def save_feedback(session_factory, inquiry_id, is_helpful):
     with session_factory() as session:
         inquiry = session.get(Inquiry, inquiry_id)
         if inquiry is None:
@@ -64,42 +57,34 @@ def save_feedback(
         return True
 
 
-def get_stats(session_factory: sessionmaker) -> dict:
-    """Возвращает агрегированную статистику обращений и оценок из БД."""
+def get_stats(session_factory):
     with session_factory() as session:
         total_users = session.scalar(select(func.count(User.id))) or 0
         total_inquiries = session.scalar(select(func.count(Inquiry.id))) or 0
-        matched_inquiries = (
-            session.scalar(
-                select(func.count(Inquiry.id)).where(
-                    Inquiry.matched_topic != "fallback"
-                )
-            )
-            or 0
+
+        matched_q = select(func.count(Inquiry.id)).where(
+            Inquiry.matched_topic != "fallback"
         )
-        helpful_count = (
-            session.scalar(
-                select(func.count(Inquiry.id)).where(
-                    Inquiry.is_helpful.is_(True)
-                )
-            )
-            or 0
+        matched_inquiries = session.scalar(matched_q) or 0
+
+        helpful_q = select(func.count(Inquiry.id)).where(
+            Inquiry.is_helpful.is_(True)
         )
-        unhelpful_count = (
-            session.scalar(
-                select(func.count(Inquiry.id)).where(
-                    Inquiry.is_helpful.is_(False)
-                )
-            )
-            or 0
+        helpful_count = session.scalar(helpful_q) or 0
+
+        unhelpful_q = select(func.count(Inquiry.id)).where(
+            Inquiry.is_helpful.is_(False)
         )
-        top_rows = session.execute(
+        unhelpful_count = session.scalar(unhelpful_q) or 0
+
+        top_q = (
             select(Inquiry.matched_topic, func.count(Inquiry.id).label("cnt"))
             .where(Inquiry.matched_topic != "fallback")
             .group_by(Inquiry.matched_topic)
             .order_by(func.count(Inquiry.id).desc())
             .limit(3)
-        ).all()
+        )
+        top_rows = session.execute(top_q).all()
 
     return {
         "total_users": total_users,
@@ -111,18 +96,13 @@ def get_stats(session_factory: sessionmaker) -> dict:
     }
 
 
-def get_user_history(
-    session_factory: sessionmaker,
-    telegram_id: int,
-    limit: int = 5,
-) -> list[Inquiry]:
-    """Возвращает последние вопросы конкретного пользователя."""
+def get_user_history(session_factory, telegram_id, limit=5):
     with session_factory() as session:
-        stmt = (
+        query = (
             select(Inquiry)
             .join(User, Inquiry.user_id == User.id)
             .where(User.telegram_id == telegram_id)
             .order_by(Inquiry.created_at.desc(), Inquiry.id.desc())
             .limit(limit)
         )
-        return list(session.scalars(stmt).all())
+        return list(session.scalars(query).all())

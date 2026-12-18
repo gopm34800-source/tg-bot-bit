@@ -1,5 +1,3 @@
-"""ORM-модели базы данных: пользователи (User) и обращения (Inquiry)."""
-
 from datetime import datetime
 
 from sqlalchemy import (
@@ -18,8 +16,6 @@ from .db_sessions import Base
 
 
 class User(Base):
-    """Пользователь Telegram, обратившийся к боту."""
-
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -34,13 +30,11 @@ class User(Base):
         cascade="all, delete-orphan",
     )
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return f"<User id={self.id} tg={self.telegram_id} @{self.username}>"
 
 
 class Inquiry(Base):
-    """Зафиксированный вопрос пользователя, тема ответа и оценка полезности."""
-
     __tablename__ = "inquiries"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -53,7 +47,7 @@ class Inquiry(Base):
 
     user = relationship("User", back_populates="inquiries")
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return (
             f"<Inquiry id={self.id} topic={self.matched_topic} "
             f"helpful={self.is_helpful}>"

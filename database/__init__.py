@@ -1,5 +1,3 @@
-"""Пакет работы с базой данных через SQLAlchemy 2.x ORM."""
-
 from .db_sessions import Base, create_db_engine, create_session_factory
 from .models import Inquiry, User
 from .repository import (

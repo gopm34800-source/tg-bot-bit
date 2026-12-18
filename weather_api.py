@@ -1,5 +1,3 @@
-"""Клиент стороннего Open-Meteo API для получения погоды в месте старта."""
-
 import asyncio
 from datetime import datetime
 
@@ -12,7 +10,8 @@ from config import (
     WEATHER_API_URL,
 )
 
-WMO_CODES_RU: dict[int, str] = {
+# Расшифровка основных погодных кодов WMO из Open-Meteo
+WMO_CODES = {
     0: "ясно",
     1: "преимущественно ясно",
     2: "переменная облачность",
@@ -36,16 +35,15 @@ WMO_CODES_RU: dict[int, str] = {
 }
 
 
-def describe_wmo_code(code: int | None) -> str:
-    """Переводит числовой код погоды WMO (Open-Meteo) в понятный текст."""
+def describe_wmo_code(code):
     if code is None:
         return "нет данных"
-    return WMO_CODES_RU.get(int(code), f"код погоды {code}")
+    return WMO_CODES.get(int(code), f"код погоды {code}")
 
 
-def build_gear_advice(temp_c: float, wind_ms: float) -> str:
-    """Формирует краткий совет по экипировке на основе п. 7.2 Положения."""
-    tips: list[str] = []
+def build_gear_advice(temp_c, wind_ms):
+    # Подбираем совет по слоям одежды из п. 7.2 Положения
+    tips = []
     if temp_c <= -15:
         tips.append("тёплое термобельё, плотный флис, ветровка, баф и тёплые перчатки")
     elif temp_c <= -5:
@@ -60,8 +58,7 @@ def build_gear_advice(temp_c: float, wind_ms: float) -> str:
     return "; ".join(tips) + "."
 
 
-def format_weather_report(data: dict) -> str:
-    """Форматирует JSON-ответ Open-Meteo в читаемую сводку для участника."""
+def format_weather_report(data):
     current = data.get("current", {})
     daily = data.get("daily", {})
 
@@ -84,17 +81,15 @@ def format_weather_report(data: dict) -> str:
 
     if dates:
         lines.append("\nПрогноз на 3 дня:")
-        for idx in range(min(3, len(dates))):
+        for i in range(min(3, len(dates))):
             try:
-                day_label = datetime.strptime(dates[idx], "%Y-%m-%d").strftime(
-                    "%d.%m"
-                )
+                day_str = datetime.strptime(dates[i], "%Y-%m-%d").strftime("%d.%m")
             except ValueError:
-                day_label = dates[idx]
+                day_str = dates[i]
             lines.append(
-                f"• {day_label}: от {t_min_list[idx]:+.0f} до "
-                f"{t_max_list[idx]:+.0f} °C, {describe_wmo_code(codes[idx])}, "
-                f"ветер до {w_max_list[idx]:.0f} м/с"
+                f"• {day_str}: от {t_min_list[i]:+.0f} до "
+                f"{t_max_list[i]:+.0f} °C, {describe_wmo_code(codes[i])}, "
+                f"ветер до {w_max_list[i]:.0f} м/с"
             )
 
     if isinstance(temp, (int, float)) and isinstance(wind, (int, float)):
@@ -104,8 +99,7 @@ def format_weather_report(data: dict) -> str:
     return "\n".join(lines)
 
 
-async def fetch_race_weather(timeout_sec: int = 8) -> str:
-    """Делает асинхронный HTTP-запрос к Open-Meteo API и возвращает сводку."""
+async def fetch_race_weather(timeout_sec=8):
     params = {
         "latitude": RACE_LATITUDE,
         "longitude": RACE_LONGITUDE,
@@ -128,6 +122,5 @@ async def fetch_race_weather(timeout_sec: int = 8) -> str:
     except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
         return (
             f"Не удалось получить актуальную погоду в {RACE_LOCATION_NAME} — "
-            "сервис Open-Meteo временно недоступен. Попробуйте повторить запрос "
-            "через минуту."
+            "сервис Open-Meteo временно недоступен. Попробуйте чуть позже."
         )

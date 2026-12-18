@@ -1,5 +1,3 @@
-"""Конфигурация Telegram-бота BAIKAL ICE TRAIL 2027."""
-
 import os
 from pathlib import Path
 
@@ -7,11 +5,11 @@ BASE_DIR = Path(__file__).resolve().parent
 ENV_PATH = BASE_DIR / ".env"
 
 
-def _load_dotenv(env_path: Path) -> None:
-    """Читает переменные вида KEY=VALUE из файла .env без внешних зависимостей."""
-    if not env_path.exists():
+# Читаем переменные из .env, если файл лежит рядом с ботом
+def load_env(path):
+    if not path.exists():
         return
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -22,12 +20,12 @@ def _load_dotenv(env_path: Path) -> None:
             os.environ[key] = value
 
 
-_load_dotenv(ENV_PATH)
+load_env(ENV_PATH)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "baikal_ice_trail_bot").lstrip("@")
 
-# Официальные ресурсы забега и форма обратной связи
+# Ссылки на ресурсы забега и форму отзывов
 RULES_URL = os.getenv("RULES_URL", "https://baikalicetrail.ru/rules2027")
 REGULATION_URL = os.getenv("REGULATION_URL", "https://vk.com/baikal_ice_trail")
 FEEDBACK_FORM_URL = os.getenv(
@@ -37,13 +35,13 @@ FEEDBACK_FORM_URL = os.getenv(
 ORG_PHONE = "8 (914) 932-91-62"
 ORG_EMAIL = "angtrl@yandex.ru"
 
-# Координаты места старта: п. Старая Ангасолка, 149-й км КБЖД (для Open-Meteo API)
+# Координаты Старой Ангасолки (149 км КБЖД) для Open-Meteo
 RACE_LATITUDE = 51.7375
 RACE_LONGITUDE = 103.8225
 RACE_LOCATION_NAME = "п. Старая Ангасолка (149-й км КБЖД, оз. Байкал)"
 WEATHER_API_URL = "https://api.open-meteo.com/v1/forecast"
 
-# Папка resources/ не перекрывается persistent-томом /app/data на хостинге Bothost
+# Статику держим в resources/, т.к. /app/data на Bothost занят под БД
 KNOWLEDGE_BASE_PATH = BASE_DIR / "resources" / "knowledge_base.json"
 REGULATION_FILE_PATH = BASE_DIR / "resources" / "polozhenie_2027.txt"
 DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "db")))

@@ -1,22 +1,15 @@
-"""Построение Inline- и Reply-клавиатур бота (сдержанное оформление)."""
-
-from aiogram.types import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    KeyboardButton,
-    ReplyKeyboardMarkup,
-)
+from aiogram.types import InlineKeyboardButton, KeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 
+# Inline-кнопки под ответом: оценка полезности, ссылки, погода и форма отзыва
 def build_answer_keyboard(
-    rules_url: str,
-    vk_url: str,
-    feedback_form_url: str,
-    inquiry_id: int | None = None,
-    rated: bool = False,
-) -> InlineKeyboardMarkup:
-    """Создаёт аккуратные Inline-кнопки под ответом: оценка, ссылки, погода, отзыв."""
+    rules_url,
+    vk_url,
+    feedback_form_url,
+    inquiry_id=None,
+    rated=False,
+):
     builder = InlineKeyboardBuilder()
 
     if inquiry_id is not None and not rated:
@@ -36,25 +29,22 @@ def build_answer_keyboard(
         InlineKeyboardButton(text="Группа ВК", url=vk_url),
     )
 
-    action_row = [
+    bottom_row = [
         InlineKeyboardButton(
             text="Погода в Ангасолке",
             callback_data="weather_now",
         )
     ]
     if feedback_form_url:
-        action_row.append(
+        bottom_row.append(
             InlineKeyboardButton(text="Оставить отзыв", url=feedback_form_url)
         )
-    builder.row(*action_row)
+    builder.row(*bottom_row)
     return builder.as_markup()
 
 
-def build_group_welcome_keyboard(
-    bot_username: str,
-    rules_url: str,
-) -> InlineKeyboardMarkup:
-    """Кнопки в приветственном сообщении для нового участника группового чата."""
+# Кнопки в приветствии для нового участника в групповом чате
+def build_group_welcome_keyboard(bot_username, rules_url):
     builder = InlineKeyboardBuilder()
     builder.row(
         InlineKeyboardButton(
@@ -66,8 +56,8 @@ def build_group_welcome_keyboard(
     return builder.as_markup()
 
 
-def build_quick_menu_keyboard() -> ReplyKeyboardMarkup:
-    """Опциональное компактное Reply-меню по команде /menu (можно скрыть)."""
+# Обычная Reply-клавиатура, открывается только по команде /menu
+def build_quick_menu_keyboard():
     builder = ReplyKeyboardBuilder()
     builder.row(
         KeyboardButton(text="Погода в Ангасолке"),

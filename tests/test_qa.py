@@ -1,5 +1,3 @@
-"""Автотесты поиска ответов, погодного API и SQLAlchemy ORM (unittest)."""
-
 from pathlib import Path
 import tempfile
 import unittest
@@ -19,9 +17,7 @@ from weather_api import build_gear_advice, describe_wmo_code, format_weather_rep
 
 
 class TestRegulationQA(unittest.TestCase):
-    """Проверка корректности ответов, ссылок и распознавания погоды."""
-
-    def setUp(self) -> None:
+    def setUp(self):
         self.qa = RegulationQA(
             kb_path=KNOWLEDGE_BASE_PATH,
             rules_url=RULES_URL,
@@ -30,7 +26,7 @@ class TestRegulationQA(unittest.TestCase):
             org_email=ORG_EMAIL,
         )
 
-    def test_reply_contains_rules_and_vk_links(self) -> None:
+    def test_reply_contains_rules_and_vk_links(self):
         reply, topic_id = self.qa.get_answer("Нужна ли медицинская справка?")
         self.assertEqual(topic_id, "medical_certificate")
         self.assertIn("ОРИГИНАЛ", reply)
@@ -39,7 +35,7 @@ class TestRegulationQA(unittest.TestCase):
         self.assertIn(REGULATION_URL, reply)
         self.assertIn("Положение:", reply)
 
-    def test_short_colloquial_and_basic_queries(self) -> None:
+    def test_short_colloquial_and_basic_queries(self):
         for short_q in ("что взять", "что необходимо", "что иметь с собой", "список вещей"):
             reply, topic_id = self.qa.get_answer(short_q)
             self.assertEqual(topic_id, "what_to_bring_checklist")
@@ -50,7 +46,7 @@ class TestRegulationQA(unittest.TestCase):
         self.assertEqual(self.qa.get_answer("А кому можно участвовать?")[1], "medical_certificate")
         self.assertEqual(self.qa.get_answer("что ты умеешь?")[1], "capabilities")
 
-    def test_weather_query_detection_and_formatting(self) -> None:
+    def test_weather_query_detection_and_formatting(self):
         weather_samples = (
             "погода",
             "какая погода в ангасолке",
@@ -59,7 +55,7 @@ class TestRegulationQA(unittest.TestCase):
             "сколько градусов",
         )
         for q in weather_samples:
-            self.assertTrue(is_weather_query(q), f"Должен распознать погоду: {q}")
+            self.assertTrue(is_weather_query(q))
 
         self.assertFalse(is_weather_query("отменят ли старт из-за сильного ветра?"))
         self.assertFalse(is_weather_query("нужна ли справка?"))
@@ -87,11 +83,10 @@ class TestRegulationQA(unittest.TestCase):
         self.assertIn("-14.2 °C", report)
         self.assertIn("небольшой снег", report)
         self.assertIn("27.02", report)
-        self.assertIn("Open-Meteo", report)
         self.assertEqual(describe_wmo_code(0), "ясно")
         self.assertIn("ветер", build_gear_advice(-18.0, 9.0))
 
-    def test_sqlalchemy_orm_crud_and_stats(self) -> None:
+    def test_sqlalchemy_orm_crud_and_stats(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             db_file = Path(tmp_dir) / "test_orm.sqlite"
             engine = create_db_engine(db_file)

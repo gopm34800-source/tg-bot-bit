@@ -1,9 +1,7 @@
-"""Поиск ответов по базе знаний Положения BAIKAL ICE TRAIL 2027."""
-
 import json
-from pathlib import Path
 import re
 
+# Частые слова-связки, которые не влияют на выбор темы
 STOP_WORDS = {
     "и", "в", "во", "на", "по", "с", "со", "к", "ко", "о", "об", "от", "до",
     "из", "за", "у", "ли", "не", "ни", "а", "но", "или", "что", "как", "где",
@@ -14,6 +12,7 @@ STOP_WORDS = {
     "заранее", "знать", "важно", "нужно", "можно", "будет", "есть",
 }
 
+# Личные и бытовые сообщения между участниками (не из Положения)
 PERSONAL_MARKERS = (
     "потерял",
     "находил",
@@ -72,37 +71,35 @@ CAPABILITY_MARKERS = (
 )
 
 
-def normalize_text(text: str) -> str:
-    """Приводит строку к нижнему регистру, заменяет 'ё' на 'е' и убирает лишние символы."""
+def normalize_text(text):
     cleaned = text.lower().replace("ё", "е")
     cleaned = re.sub(r"[^a-zа-я0-9:\s-]", " ", cleaned)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def extract_tokens(norm_text: str) -> list[str]:
-    """Разбивает нормализованный текст на значимые слова."""
+def extract_tokens(norm_text):
     tokens = norm_text.split()
     return [tok for tok in tokens if len(tok) >= 2 and tok not in STOP_WORDS]
 
 
-def is_weather_query(raw_text: str) -> bool:
-    """Определяет, спрашивает ли пользователь про погоду/прогноз в Ангасолке."""
+def is_weather_query(raw_text):
     norm_text = normalize_text(raw_text)
     if not norm_text:
         return False
-    # Если человек спрашивает именно про отмену старта или катаклизмы — это Положение
+    # Вопросы про отмену старта из-за ветра/трещин относятся к п. 8.6 Положения
     if any(w in norm_text for w in ("отмен", "катаклизм", "трещин", "землетряс")):
         return False
     if any(phrase in norm_text for phrase in WEATHER_PHRASES):
         return True
     tokens = extract_tokens(norm_text)
-    return any(
-        tok.startswith(stem) for tok in tokens for stem in WEATHER_STEMS
-    )
+    for tok in tokens:
+        for stem in WEATHER_STEMS:
+            if tok.startswith(stem):
+                return True
+    return False
 
 
-def strip_bot_mention(raw_text: str, bot_username: str) -> str:
-    """Удаляет упоминание @bot_username из текста сообщения в группе."""
+def strip_bot_mention(raw_text, bot_username):
     if not raw_text:
         return ""
     pattern = re.compile(rf"@{re.escape(bot_username)}\b", re.IGNORECASE)
@@ -110,32 +107,16 @@ def strip_bot_mention(raw_text: str, bot_username: str) -> str:
 
 
 class RegulationQA:
-    """Отвечает на вопросы участников в живом текстовом формате со ссылками."""
-
-    def __init__(
-        self,
-        kb_path: Path,
-        rules_url: str,
-        regulation_url: str,
-        org_phone: str,
-        org_email: str,
-    ) -> None:
+    def __init__(self, kb_path, rules_url, regulation_url, org_phone, org_email):
         self.kb_path = kb_path
         self.rules_url = rules_url
         self.regulation_url = regulation_url
         self.org_phone = org_phone
         self.org_email = org_email
-        self.entries = self._load_kb(kb_path)
-
-    @staticmethod
-    def _load_kb(kb_path: Path) -> list[dict]:
         with kb_path.open("r", encoding="utf-8") as file:
-            return json.load(file)
+            self.entries = json.load(file)
 
-    def _score_entry(
-        self, norm_text: str, tokens: list[str], entry: dict
-    ) -> int:
-        """Считает релевантность карточки вопросу по фразам и корням слов."""
+    def _score_entry(self, norm_text, tokens, entry):
         score = 0
         for phrase in entry.get("keywords", []):
             norm_phrase = normalize_text(phrase)
@@ -149,8 +130,7 @@ class RegulationQA:
 
         return score
 
-    def format_reply(self, answer_text: str, section_ref: str) -> str:
-        """Формирует единый ответ: суть + положение + ссылки на сайт и ВК."""
+    def format_reply(self, answer_text, section_ref):
         return (
             f"Ответ:\n{answer_text}\n\n"
             f"Положение: {section_ref} (полный файл — /polozhenie)\n"
@@ -158,8 +138,7 @@ class RegulationQA:
             f"Проверить актуальность в группе ВК: {self.regulation_url}"
         )
 
-    def get_answer(self, raw_text: str) -> tuple[str, str]:
-        """Возвращает (готовый текст ответа, id найденной темы)."""
+    def get_answer(self, raw_text):
         norm_text = normalize_text(raw_text)
         tokens = extract_tokens(norm_text)
 
@@ -238,6 +217,7 @@ class RegulationQA:
             )
             return reply, "fallback"
 
+        # Ищем карточку с максимальным количеством совпадений
         best_entry = None
         best_score = 0
 

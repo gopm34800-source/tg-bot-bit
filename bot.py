@@ -1,5 +1,3 @@
-"""Telegram-бот поддержки участников зимнего забега BAIKAL ICE TRAIL 2027."""
-
 import asyncio
 import logging
 
@@ -56,16 +54,15 @@ dp = Dispatcher()
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 
 
-def _get_user_meta(user: types.User | None) -> tuple[int, str | None, str | None]:
-    """Извлекает (telegram_id, username, full_name) из объекта пользователя."""
+def get_user_meta(user):
     if user is None:
         return 0, None, None
     return user.id, user.username, user.full_name
 
 
+# Приветствуем новых участников при входе в группу
 @dp.message(F.new_chat_members)
-async def handle_new_group_members(message: types.Message) -> None:
-    """Приветствует новых участников в группе и сообщает о боте-помощнике."""
+async def handle_new_group_members(message: types.Message):
     if not message.new_chat_members:
         return
 
@@ -95,8 +92,7 @@ async def handle_new_group_members(message: types.Message) -> None:
 
 
 @dp.message(Command("start"))
-async def cmd_start(message: types.Message) -> None:
-    """Приветствует участника и объясняет формат живого общения."""
+async def cmd_start(message: types.Message):
     welcome_text = (
         "Привет! Я бот-помощник зимнего забега «BAIKAL ICE TRAIL 2027» "
         "(26–28 февраля 2027, п. Старая Ангасолка).\n\n"
@@ -119,8 +115,7 @@ async def cmd_start(message: types.Message) -> None:
 
 
 @dp.message(Command("menu"))
-async def cmd_menu(message: types.Message) -> None:
-    """Показывает компактную Reply-клавиатуру по запросу пользователя."""
+async def cmd_menu(message: types.Message):
     await message.answer(
         "Быстрое меню включено. Вы также можете писать любые вопросы "
         "обычным текстом или нажать «Скрыть меню».",
@@ -129,8 +124,7 @@ async def cmd_menu(message: types.Message) -> None:
 
 
 @dp.message(Command("help"))
-async def cmd_help(message: types.Message) -> None:
-    """Выводит краткую справку и контакты организаторов."""
+async def cmd_help(message: types.Message):
     help_text = (
         "Напишите любой вопрос по забегу «BAIKAL ICE TRAIL 2027» обычным "
         "текстом — я найду ответ в Положении или проверю погоду.\n\n"
@@ -149,8 +143,7 @@ async def cmd_help(message: types.Message) -> None:
 
 
 @dp.message(Command("polozhenie"))
-async def cmd_polozhenie(message: types.Message) -> None:
-    """Отправляет полный файл Положения 2027 в чат."""
+async def cmd_polozhenie(message: types.Message):
     document = FSInputFile(REGULATION_FILE_PATH, filename="Polozhenie_BIT_2027.txt")
     caption = (
         "Полный текст Положения «BAIKAL ICE TRAIL 2027».\n"
@@ -161,10 +154,9 @@ async def cmd_polozhenie(message: types.Message) -> None:
 
 
 @dp.message(Command("weather"))
-async def cmd_weather(message: types.Message) -> None:
-    """Запрашивает погоду в Старой Ангасолке через стороннее Open-Meteo API."""
+async def cmd_weather(message: types.Message):
     weather_text = await fetch_race_weather()
-    tg_id, username, full_name = _get_user_meta(message.from_user)
+    tg_id, username, full_name = get_user_meta(message.from_user)
     inquiry_id = log_inquiry(
         SessionFactory,
         tg_id,
@@ -185,9 +177,8 @@ async def cmd_weather(message: types.Message) -> None:
 
 
 @dp.message(Command("history"))
-async def cmd_history(message: types.Message) -> None:
-    """Показывает последние 5 вопросов текущего пользователя из БД."""
-    tg_id, _, _ = _get_user_meta(message.from_user)
+async def cmd_history(message: types.Message):
+    tg_id, _, _ = get_user_meta(message.from_user)
     rows = get_user_history(SessionFactory, tg_id, limit=5)
     if not rows:
         await message.answer("История пуста — вы ещё не задавали вопросов.")
@@ -207,8 +198,7 @@ async def cmd_history(message: types.Message) -> None:
 
 
 @dp.message(Command("stats"))
-async def cmd_stats(message: types.Message) -> None:
-    """Показывает статистику обращений и оценок из базы данных SQLAlchemy."""
+async def cmd_stats(message: types.Message):
     stats = get_stats(SessionFactory)
     lines = [
         "Статистика бота (SQLAlchemy ORM):",
@@ -225,12 +215,12 @@ async def cmd_stats(message: types.Message) -> None:
     await message.answer("\n".join(lines))
 
 
+# Обработка Inline-кнопки погоды
 @dp.callback_query(F.data == "weather_now")
-async def cb_weather_now(callback: types.CallbackQuery) -> None:
-    """Обрабатывает нажатие Inline-кнопки «Погода в Ангасолке»."""
+async def cb_weather_now(callback: types.CallbackQuery):
     await callback.answer("Загружаю погоду...")
     weather_text = await fetch_race_weather()
-    tg_id, username, full_name = _get_user_meta(callback.from_user)
+    tg_id, username, full_name = get_user_meta(callback.from_user)
     chat_type = callback.message.chat.type if callback.message else "private"
     inquiry_id = log_inquiry(
         SessionFactory,
@@ -252,9 +242,9 @@ async def cb_weather_now(callback: types.CallbackQuery) -> None:
         )
 
 
+# Обработка Inline-кнопок оценки полезности (fb:<id>:1 или fb:<id>:0)
 @dp.callback_query(F.data.startswith("fb:"))
-async def cb_feedback(callback: types.CallbackQuery) -> None:
-    """Сохраняет оценку полезности ответа (Полезно / Не помогло) в SQLAlchemy."""
+async def cb_feedback(callback: types.CallbackQuery):
     parts = (callback.data or "").split(":")
     if len(parts) != 3:
         await callback.answer()
@@ -277,15 +267,15 @@ async def cb_feedback(callback: types.CallbackQuery) -> None:
         except Exception:
             pass
 
-    note = "Спасибо за оценку!" if is_helpful else (
-        "Спасибо! Попробуйте уточнить вопрос или напишите отзыв по кнопке."
-    )
+    if is_helpful:
+        note = "Спасибо за оценку!"
+    else:
+        note = "Спасибо! Попробуйте уточнить вопрос или напишите отзыв по кнопке."
     await callback.answer(note)
 
 
 @dp.message(F.text == "Скрыть меню")
-async def handle_hide_menu(message: types.Message) -> None:
-    """Скрывает Reply-клавиатуру, возвращая чистый текстовый режим."""
+async def handle_hide_menu(message: types.Message):
     await message.answer(
         "Меню скрыто. Просто пишите вопросы текстом в чат.",
         reply_markup=types.ReplyKeyboardRemove(),
@@ -293,24 +283,22 @@ async def handle_hide_menu(message: types.Message) -> None:
 
 
 @dp.message(F.text == "Положение")
-async def handle_menu_polozhenie(message: types.Message) -> None:
-    """Обрабатывает кнопку «Положение» из Reply-меню."""
+async def handle_menu_polozhenie(message: types.Message):
     await cmd_polozhenie(message)
 
 
 @dp.message(F.text == "Статистика")
-async def handle_menu_stats(message: types.Message) -> None:
-    """Обрабатывает кнопку «Статистика» из Reply-меню."""
+async def handle_menu_stats(message: types.Message):
     await cmd_stats(message)
 
 
+# Основной обработчик текстовых вопросов
 @dp.message()
-async def handle_question(message: types.Message) -> None:
-    """Обрабатывает живые вопросы в личке и обращения по @упоминанию в группах."""
+async def handle_question(message: types.Message):
     raw_text = message.text or message.caption or ""
     chat_type = message.chat.type
 
-    # В групповом чате отвечаем только если бота явно упомянули или ответили ему
+    # В группах не спамим: отвечаем только на @упоминание или reply боту
     if chat_type in {"group", "supergroup"}:
         if not raw_text:
             return
@@ -327,7 +315,7 @@ async def handle_question(message: types.Message) -> None:
             return
         raw_text = strip_bot_mention(raw_text, BOT_USERNAME)
 
-    tg_id, username, full_name = _get_user_meta(message.from_user)
+    tg_id, username, full_name = get_user_meta(message.from_user)
 
     if is_weather_query(raw_text):
         reply_text = await fetch_race_weather()
@@ -356,12 +344,10 @@ async def handle_question(message: types.Message) -> None:
     )
 
 
-async def main() -> None:
-    """Инициализирует ORM-таблицы и запускает опрос серверов Telegram."""
+async def main():
     if not BOT_TOKEN or BOT_TOKEN == "ВАШ_ТОКЕН_ОТ_BOTFATHER":
         raise RuntimeError(
-            "Не задан BOT_TOKEN! Укажите токен от @BotFather в файле .env "
-            "(скопируйте .env.example в .env и впишите BOT_TOKEN=...)."
+            "Не задан BOT_TOKEN! Укажите токен от @BotFather в файле .env."
         )
 
     init_db(engine)
