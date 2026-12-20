@@ -30,7 +30,7 @@ RULES_URL = os.getenv("RULES_URL", "https://baikalicetrail.ru/rules2027")
 REGULATION_URL = os.getenv("REGULATION_URL", "https://vk.com/baikal_ice_trail")
 FEEDBACK_FORM_URL = os.getenv(
     "FEEDBACK_FORM_URL",
-    "https://forms.gle/apYCAqV4TXgu9X5cA",
+    "https://forms.gle/vwfc1Afgu8ftMKu66",
 )
 ORG_PHONE = "8 (914) 932-91-62"
 ORG_EMAIL = "angtrl@yandex.ru"
