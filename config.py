@@ -24,6 +24,11 @@ load_env(ENV_PATH)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "baikal_ice_trail_bot").lstrip("@")
+ADMIN_IDS = {
+    int(item.strip())
+    for item in os.getenv("ADMIN_IDS", "1465564068").split(",")
+    if item.strip().isdigit()
+}
 
 # Ссылки на ресурсы забега и форму отзывов
 RULES_URL = os.getenv("RULES_URL", "https://baikalicetrail.ru/rules2027")

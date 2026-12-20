@@ -6,6 +6,7 @@ from aiogram.filters import Command
 from aiogram.types import FSInputFile, LinkPreviewOptions
 
 from config import (
+    ADMIN_IDS,
     BOT_TOKEN,
     BOT_USERNAME,
     DB_PATH,
@@ -58,6 +59,10 @@ def get_user_meta(user):
     if user is None:
         return 0, None, None
     return user.id, user.username, user.full_name
+
+
+def is_admin(user):
+    return user is not None and user.id in ADMIN_IDS
 
 
 # Приветствуем новых участников при входе в группу
@@ -133,8 +138,7 @@ async def cmd_help(message: types.Message):
         "/weather — актуальная погода в Старой Ангасолке (Open-Meteo)\n"
         "/polozhenie — скачать полный текст Положения 2027\n"
         "/menu — показать быстрые кнопки\n"
-        "/history — последние 5 ваших вопросов\n"
-        "/stats — статистика бота из базы данных\n\n"
+        "/history — последние 5 ваших вопросов\n\n"
         f"Официальное положение: {RULES_URL}\n"
         f"Группа ВК: {REGULATION_URL}\n"
         f"Контакты оргкомитета: {ORG_PHONE}, {ORG_EMAIL}"
@@ -199,6 +203,10 @@ async def cmd_history(message: types.Message):
 
 @dp.message(Command("stats"))
 async def cmd_stats(message: types.Message):
+    if not is_admin(message.from_user):
+        await message.answer("Эта команда доступна только администратору.")
+        return
+
     stats = get_stats(SessionFactory)
     lines = [
         "Статистика бота (SQLAlchemy ORM):",
@@ -287,9 +295,9 @@ async def handle_menu_polozhenie(message: types.Message):
     await cmd_polozhenie(message)
 
 
-@dp.message(F.text == "Статистика")
-async def handle_menu_stats(message: types.Message):
-    await cmd_stats(message)
+@dp.message(F.text == "Мои вопросы")
+async def handle_menu_history(message: types.Message):
+    await cmd_history(message)
 
 
 # Основной обработчик текстовых вопросов

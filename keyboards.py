@@ -65,7 +65,7 @@ def build_quick_menu_keyboard():
     )
     builder.row(
         KeyboardButton(text="Положение"),
-        KeyboardButton(text="Статистика"),
+        KeyboardButton(text="Мои вопросы"),
     )
     builder.row(KeyboardButton(text="Скрыть меню"))
     return builder.as_markup(resize_keyboard=True)
